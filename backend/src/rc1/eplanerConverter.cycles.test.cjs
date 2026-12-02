@@ -126,9 +126,10 @@ test('отклоняет AND-шину в качестве условия вых�
 });
 
 test('отклоняет дополнительную петлю, которая обходит Transition, даже если у основной петли есть выход', () => {
-    // Main loop: loop_step -> loop_transition -> first_bus -> loop_step.
-    // The side loop extra_step <-> second_bus is in the same SCC but bypasses
-    // every Transition. Both split buses still have exactly one incoming edge.
+    // Основной цикл: loop_step -> loop_transition -> first_bus -> loop_step.
+    // Боковой цикл extra_step <-> second_bus входит в ту же компоненту сильной
+    // связности, но обходит все блоки Transition. У обеих шин разделения
+    // при этом остаётся ровно по одной входящей связи.
     const graph = {
         nodes: [
             step('entry'),
@@ -232,7 +233,7 @@ test('отклоняет переход без исходящей связи, е
 });
 
 
-test('uses user-defined export IDs consistently in nextElementId and branch references', () => {
+test('последовательно использует пользовательские exportId в nextElementId и ссылках ветвей', () => {
     const graph = validLoopGraph();
     graph.nodes.find(node => node.id === 'entry').data.exportId = 'STEP_START';
     graph.nodes.find(node => node.id === 'entry_transition').data.exportId = 'TRANS_START';
@@ -250,7 +251,7 @@ test('uses user-defined export IDs consistently in nextElementId and branch refe
     assert.equal(transition.nextElementId, 'loop_step');
 });
 
-test('exports technological variable bindings in STEP config', () => {
+test('экспортирует технологические переменные в конфигурации STEP', () => {
     const graph = validLoopGraph();
     graph.nodes.find(node => node.id === 'entry').data.variables = ['F_Milk_Level', 'P_Tank'];
     graph.nodes.find(node => node.id === 'entry').data.actionType = 'CIP_CLEANING';
@@ -261,7 +262,7 @@ test('exports technological variable bindings in STEP config', () => {
     assert.deepEqual(entry.config.variables, ['F_Milk_Level', 'P_Tank']);
 });
 
-test('rejects duplicated user-defined export IDs', () => {
+test('отклоняет повторяющиеся пользовательские exportId', () => {
     const graph = validLoopGraph();
     graph.nodes.find(node => node.id === 'entry').data.exportId = 'DUPLICATE';
     graph.nodes.find(node => node.id === 'loop_step').data.exportId = 'DUPLICATE';

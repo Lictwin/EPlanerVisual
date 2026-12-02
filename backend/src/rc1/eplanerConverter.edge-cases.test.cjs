@@ -42,12 +42,12 @@ function expectCode(fn, expectedCode) {
     });
 }
 
-test('rejects missing or malformed root canvas data', () => {
+test('отклоняет отсутствующие или некорректные данные корневого холста', () => {
     expectCode(() => validateAndConvert(null, 'Invalid'), 'ERR_INVALID_CANVAS_DATA');
     expectCode(() => validateAndConvert({ nodes: [], edges: null }, 'Invalid'), 'ERR_INVALID_CANVAS_DATA');
 });
 
-test('rejects nested graph recursion cycles', () => {
+test('отклоняет циклические ссылки во вложенных графах', () => {
     expectCode(() => validateAndConvert(linear(), 'Cycle', {
         graphId: 'root',
         recursionPath: ['root'],
@@ -55,19 +55,19 @@ test('rejects nested graph recursion cycles', () => {
     }), 'ERR_NESTED_GRAPH_CYCLE');
 });
 
-test('rejects invalid, duplicate and unsupported node IDs and types', () => {
+test('отклоняет некорректные, повторяющиеся ID и неподдерживаемые типы узлов', () => {
     expectCode(() => validateAndConvert({ nodes: [{ id: ' ', type: 'technologicalStep', data: {} }], edges: [] }, 'Bad ID'), 'ERR_INVALID_NODE_ID');
     expectCode(() => validateAndConvert({ nodes: [step('dup'), step('dup')], edges: [] }, 'Duplicate'), 'ERR_DUPLICATE_NODE_ID');
     expectCode(() => validateAndConvert({ nodes: [{ id: 'unknown', type: 'mystery', data: {} }], edges: [] }, 'Unknown'), 'ERR_UNKNOWN_NODE_TYPE');
 });
 
-test('rejects non-string export identifiers', () => {
+test('отклоняет внешние ID экспорта, которые не являются строками', () => {
     const graph = linear();
     graph.nodes[0].data.exportId = 123;
     expectCode(() => validateAndConvert(graph, 'Invalid Export ID'), 'ERR_INVALID_EXPORT_ID');
 });
 
-test('rejects malformed edges and edges that reference missing nodes', () => {
+test('отклоняет некорректные связи и ссылки на отсутствующие узлы', () => {
     const graph = linear();
     graph.edges = [null];
     expectCode(() => validateAndConvert(graph, 'Invalid Edge'), 'ERR_INVALID_EDGE');
@@ -77,7 +77,7 @@ test('rejects malformed edges and edges that reference missing nodes', () => {
     expectCode(() => validateAndConvert(missingTarget, 'Missing Node'), 'ERR_EDGE_NODE_NOT_FOUND');
 });
 
-test('rejects an empty cycle transition condition', () => {
+test('отклоняет цикл с пустым условием перехода', () => {
     const graph = {
         nodes: [
             step('entry'),
@@ -99,7 +99,7 @@ test('rejects an empty cycle transition condition', () => {
     expectCode(() => validateAndConvert(graph, 'Empty Cycle Condition'), 'EMPTY_CONDITION');
 });
 
-test('rejects cycles that bypass the OR exit bus while preserving the transition condition', () => {
+test('отклоняет циклы, обходящие выходную OR-шину', () => {
     const graph = {
         nodes: [
             step('entry'),
@@ -124,7 +124,7 @@ test('rejects cycles that bypass the OR exit bus while preserving the transition
     expectCode(() => validateAndConvert(graph, 'Loop Bypassing Exit Bus'), 'CYCLE');
 });
 
-test('rejects a step with multiple outgoing connections', () => {
+test('отклоняет шаг с несколькими исходящими связями', () => {
     const graph = {
         nodes: [step('entry'), transition('t1'), transition('t2'), step('finish1'), step('finish2')],
         edges: [edge('entry', 't1'), edge('entry', 't2'), edge('t1', 'finish1'), edge('t2', 'finish2')]
@@ -132,7 +132,7 @@ test('rejects a step with multiple outgoing connections', () => {
     expectCode(() => validateAndConvert(graph, 'Multiple Step Outputs'), 'ERR_STEP_MULTIPLE_OUTGOING');
 });
 
-test('rejects nested operation metadata bound to a different operation ID', () => {
+test('отклоняет метаданные вложенной операции с другим ID операции', () => {
     expectCode(() => validateAndConvert(parentWithOperation(), 'Parent', {
         graphId: 'root',
         nestedGraphs: [{
@@ -145,7 +145,7 @@ test('rejects nested operation metadata bound to a different operation ID', () =
     }), 'ERR_SUBGRAPH_OPERATION_MISMATCH');
 });
 
-test('rejects nested canvas data with invalid JSON or missing arrays', () => {
+test('отклоняет вложенные данные холста с некорректным JSON или отсутствующими массивами', () => {
     for (const rawCanvasData of ['{bad json', { nodes: [], edges: null }]) {
         expectCode(() => validateAndConvert(parentWithOperation(), 'Parent', {
             graphId: 'root',
@@ -158,4 +158,31 @@ test('rejects nested canvas data with invalid JSON or missing arrays', () => {
             }]
         }), rawCanvasData === '{bad json' ? 'ERR_INVALID_SUBGRAPH_JSON' : 'ERR_INVALID_SUBGRAPH_DATA');
     }
+});
+
+
+test('ограничивает количество ветвей шины диапазоном от 2 до 8', () => {
+    const splitNodes = [
+        step('split_start'),
+        transition('split_transition'),
+        { id: 'split_bus', type: 'branchBus', data: { mode: 'split', branchType: 'AND' } },
+        ...Array.from({ length: 9 }, (_, index) => step(`split_end_${index + 1}`))
+    ];
+    const splitEdges = [
+        edge('split_start', 'split_transition'),
+        edge('split_transition', 'split_bus'),
+        ...Array.from({ length: 9 }, (_, index) => edge('split_bus', `split_end_${index + 1}`, `out-${index + 1}`))
+    ];
+    expectCode(() => validateAndConvert({ nodes: splitNodes, edges: splitEdges }, 'Девять ветвей split'), 'ERR_INVALID_BRANCH_SPLIT');
+
+    const mergeNodes = [
+        ...Array.from({ length: 9 }, (_, index) => step(`merge_start_${index + 1}`)),
+        { id: 'merge_bus', type: 'branchBus', data: { mode: 'merge', branchType: 'AND' } },
+        step('merge_finish')
+    ];
+    const mergeEdges = [
+        ...Array.from({ length: 9 }, (_, index) => edge(`merge_start_${index + 1}`, 'merge_bus', `out-${index + 1}`)),
+        edge('merge_bus', 'merge_finish')
+    ];
+    expectCode(() => validateAndConvert({ nodes: mergeNodes, edges: mergeEdges }, 'Девять ветвей merge'), 'ERR_INVALID_BRANCH_MERGE');
 });

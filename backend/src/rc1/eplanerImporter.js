@@ -93,13 +93,23 @@ function normalizeCanvasData(value, graphLabel = 'схема') {
         }
         ids.add(node.id);
 
-        const position = isRecord(node.position) ? node.position : {};
+        const hasPosition = Object.prototype.hasOwnProperty.call(node, 'position');
+        if (hasPosition && !isRecord(node.position)) {
+            throw new ImportFormatError(`У блока "${node.id}" в ${graphLabel} некорректная позиция.`, 'ERR_INVALID_NODE_POSITION');
+        }
+        const position = hasPosition ? node.position : null;
+        if (position && (!Number.isFinite(position.x) || !Number.isFinite(position.y))) {
+            throw new ImportFormatError(`Координаты блока "${node.id}" в ${graphLabel} должны быть конечными числами.`, 'ERR_INVALID_NODE_POSITION');
+        }
         const data = isRecord(node.data) ? node.data : {};
         const normalizedNode = {
             ...node,
-            position: {
-                x: Number.isFinite(Number(position.x)) ? Number(position.x) : (index % 3) * 260,
-                y: Number.isFinite(Number(position.y)) ? Number(position.y) : Math.floor(index / 3) * 160
+            // Для экспортного EPlaner JSON координат нет: тогда раскладка
+            // строится по топологии. Если координаты присланы, они обязаны
+            // быть конечными числами и не исправляются молча.
+            position: position ? { x: position.x, y: position.y } : {
+                x: (index % 3) * 260,
+                y: Math.floor(index / 3) * 160
             },
             data: { ...data }
         };
@@ -136,7 +146,7 @@ function normalizeCanvasData(value, graphLabel = 'схема') {
         return normalizedEdge;
     });
 
-    // Preserve valid comment attachments only when their target exists.
+    // Сохраняем привязку комментария только тогда, когда целевой блок существует.
     const normalizedNodes = nodes.map(node => {
         if (node.type !== 'comment' || typeof node.data.attachedTo !== 'string') return node;
         if (ids.has(node.data.attachedTo)) return node;
@@ -148,12 +158,12 @@ function normalizeCanvasData(value, graphLabel = 'схема') {
 }
 
 /**
- * Reconstruct a readable top-to-bottom canvas layout from an EPlaner export.
- * The export format contains graph topology but not React Flow coordinates.
- * A longest-path layered layout keeps the main process vertical and places
- * sibling branches on the same horizontal row. Cycles are handled by seeding
- * any nodes left after Kahn's topological pass and traversing them once; this
- * keeps layout finite without changing or dropping graph edges.
+ * Восстанавливает читаемую вертикальную раскладку холста из экспорта EPlaner.
+ * Формат экспорта содержит топологию графа, но не координаты React Flow.
+ * Слоистая раскладка по максимальному пути сохраняет основной процесс
+ * вертикальным, а параллельные ветви размещает в одном горизонтальном ряду.
+ * Циклы обрабатываются однократным обходом оставшихся узлов, поэтому
+ * раскладка завершается и не изменяет состав связей.
  */
 function layoutCanvasTopDown(nodes, edges, options = {}) {
     if (!Array.isArray(nodes) || nodes.length === 0) return { nodes: [], edges };
@@ -176,7 +186,7 @@ function layoutCanvasTopDown(nodes, edges, options = {}) {
         remainingInDegree.set(edge.target, remainingInDegree.get(edge.target) + 1);
     }
 
-    // Kahn's algorithm assigns longest-path layers for every acyclic component.
+    // Алгоритм Кана назначает слои по самому длинному пути для ациклических частей.
     const ranks = new Map();
     const queue = [];
     for (const node of nodes) {
@@ -198,9 +208,9 @@ function layoutCanvasTopDown(nodes, edges, options = {}) {
         }
     }
 
-    // A valid technological cycle can leave an SCC outside the DAG pass.
-    // Seed each still-unranked component deterministically and visit each node
-    // only once, so loops cannot cause an infinite rank-propagation cycle.
+    // Корректный технологический цикл может остаться вне ациклического обхода.
+    // Назначаем оставшимся компонентам детерминированные уровни и посещаем
+    // каждый узел только один раз, чтобы не зациклить расчёт раскладки.
     while (ranks.size < nodes.length) {
         const seed = nodes.find(node => !ranks.has(node.id));
         if (!seed) break;
@@ -237,8 +247,8 @@ function layoutCanvasTopDown(nodes, edges, options = {}) {
     const sortedRanks = [...layers.keys()].sort((a, b) => a - b);
 
     for (const rank of sortedRanks) {
-        // Keep source/export order stable inside a layer; split branch order in
-        // EPlaner exports is therefore preserved from left to right.
+        // Сохраняем исходный порядок элементов внутри слоя, поэтому порядок ветвей
+        // из экспорта EPlaner остаётся слева направо.
         const layer = layers.get(rank).sort((a, b) => nodeOrder.get(a.id) - nodeOrder.get(b.id));
         const widths = layer.map(node => Number.isFinite(Number(node.width)) && Number(node.width) > 0
             ? Number(node.width)
@@ -294,8 +304,8 @@ function convertAlgorithmToCanvas(algorithm, graphId, graphTitle, nestedGraphs, 
             throw new ImportFormatError(`Элемент "${step.id}" имеет неподдерживаемый тип "${step.type}".`, 'ERR_UNKNOWN_ELEMENT_TYPE');
         }
 
-        // For nested operations, the child graph key is the editor's internal
-        // operation-node ID. It may differ from the externally assigned ID.
+        // Для вложенной операции ключ дочернего графа — внутренний ID узла
+        // операции в редакторе. Он может отличаться от внешнего ID экспорта.
         const internalId = step.type === 'NESTED_OPERATION'
             ? cleanName(step.subGraph?.id || step.referenceSubGraphId, step.id)
             : step.id;
@@ -319,8 +329,8 @@ function convertAlgorithmToCanvas(algorithm, graphId, graphTitle, nestedGraphs, 
 
     const nodes = steps.map((step, index) => {
         const nodeId = internalIdByExportId.get(step.id);
-        // Coordinates are reconstructed from graph topology after edges are
-        // built; EPlaner algorithm exports do not contain editor positions.
+        // Координаты восстанавливаются по топологии после построения связей: экспорт
+        // EPlaner не содержит координат редактора.
         const position = { x: 0, y: 0 };
         const sequenceOrder = Number.isFinite(Number(step.sequenceOrder)) && Number(step.sequenceOrder) > 0
             ? Number(step.sequenceOrder)
@@ -446,7 +456,8 @@ function convertAlgorithmToCanvas(algorithm, graphId, graphTitle, nestedGraphs, 
     const edges = [];
     const edgeKeys = new Set();
     const addImportedEdge = (source, target, sourceHandle = 'out', targetHandle = 'in') => {
-        const key = `${source}::${target}`;
+        // Разные порты между одной парой узлов — разные логические связи.
+        const key = `${source}::${target}::${sourceHandle}::${targetHandle}`;
         if (edgeKeys.has(key)) return;
         edgeKeys.add(key);
         edges.push({
@@ -488,8 +499,8 @@ function convertAlgorithmToCanvas(algorithm, graphId, graphTitle, nestedGraphs, 
         }
     }
 
-    // Some compatible EPlaner files list merge inputs only on BRANCH_MERGE.
-    // Add missing links from sourceElementIds without duplicating nextElementId links.
+    // Некоторые совместимые файлы EPlaner перечисляют входы только в BRANCH_MERGE.
+    // Добавляем недостающие связи из sourceElementIds без повторов nextElementId.
     for (const step of steps) {
         if (step.type !== 'BRANCH_MERGE') continue;
         step.sourceElementIds.forEach((sourceId, index) => {
@@ -528,7 +539,7 @@ function validateNestedCanvasRows(rootCanvasData, nestedGraphs) {
     const graphNodes = new Map([['root', rootCanvasData]]);
     for (const graph of nestedGraphs) graphNodes.set(graph.graph_id, graph.raw_canvas_data);
 
-    // Every stored child graph must be addressable by the parent operation ID.
+    // Каждый дочерний граф должен находиться по ID родительской операции.
     for (const graph of nestedGraphs) {
         if (graph.graph_id !== graph.operation_id) {
             throw new ImportFormatError(`ID вложенного графа "${graph.graph_id}" должен совпадать с ID блока операции "${graph.operation_id}".`, 'ERR_NESTED_GRAPH_ID_MISMATCH');
@@ -545,7 +556,7 @@ function validateNestedCanvasRows(rootCanvasData, nestedGraphs) {
         }
     }
 
-    // Reject malformed parent chains before persisting anything.
+    // Проверяем цепочки родителей до сохранения данных.
     for (const graph of nestedGraphs) {
         const visited = new Set();
         let current = graph;
@@ -581,7 +592,7 @@ function importEplanerDocument(input, fileName = '') {
     const sourceFileName = typeof fileName === 'string' ? fileName : '';
     const fallbackName = cleanName(sourceFileName.replace(/\.json$/i, ''), 'Импортированная схема');
 
-    // Internal React Flow canvas JSON is also accepted for backup/migration use.
+    // Также поддерживается внутренний JSON React Flow для резервного копирования и миграции.
     const rawCanvasCandidate = document.raw_canvas_data !== undefined
         ? parseCanvasPayload(document.raw_canvas_data, 'главной схеме')
         : null;
@@ -635,10 +646,10 @@ function importEplanerDocument(input, fileName = '') {
     );
     validateNestedCanvasRows(rootCanvasData, nestedGraphs);
 
-    // An EPlaner export is expected to contain a complete, exportable graph.
-    // Re-run the same domain validator used by the export endpoint so malformed
-    // links, disconnected logical nodes, invalid buses and unsupported cycles
-    // are rejected before a procedure is written to SQLite.
+    // Экспорт EPlaner должен содержать полный граф, пригодный для экспорта.
+    // Повторно запускаем тот же доменный валидатор, что и при экспорте, чтобы
+    // до записи в SQLite отклонить повреждённые связи, несвязанные узлы,
+    // некорректные шины и неподдерживаемые циклы.
     try {
         validateAndConvert(rootCanvasData, name, {
             graphId: 'root',

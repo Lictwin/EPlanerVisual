@@ -3,9 +3,11 @@ const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const fs = require('fs');
-const path = require('path');
+const path = require('node:path');
+const os = require('node:os');
 
-const testDbPath = path.join(__dirname, 'test-eplaner.db');
+const testDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eplaner-server-test-'));
+const testDbPath = path.join(testDbDir, 'test-eplaner.db');
 
 process.env.DB_PATH = testDbPath;
 
@@ -13,11 +15,8 @@ const { app, db } = require('./server');
 
 const canvas = {
     nodes: [
-        {
-            id: 'step1',
-            type: 'technologicalStep',
-            data: { title: 'Øàã 1' }
-        }
+        { id: 'step1', type: 'technologicalStep', data: { title: 'Ð¨Ð°Ð³ 1' } },
+        { id: 'operation1', type: 'nestedOperation', data: { title: 'Ð’Ð»Ð¾Ð¶ÐµÐ½Ð½Ð°Ñ Ð¾Ð¿ÐµÑ€Ð°Ñ†Ð¸Ñ' } }
     ],
     edges: []
 };
@@ -27,14 +26,12 @@ let procedureId;
 after(() => {
     db.close();
 
-    if (fs.existsSync(testDbPath)) {
-        fs.unlinkSync(testDbPath);
-    }
+    fs.rmSync(testDbDir, { recursive: true, force: true });
 
     delete process.env.DB_PATH;
 });
 
-test('POST: ñîçäàíèå ñõåìû', async () => {
+test('POST: ÑÐ¾Ð·Ð´Ð°Ð½Ð¸Ðµ ÑÑ…ÐµÐ¼Ñ‹', async () => {
     const response = await request(app)
         .post('/api/procedures')
         .send({
@@ -48,7 +45,7 @@ test('POST: ñîçäàíèå ñõåìû', async () => {
     procedureId = response.body.id;
 });
 
-test('GET: ïîëó÷åíèå ñïèñêà ñõåì', async () => {
+test('GET: Ð¿Ð¾Ð»ÑƒÑ‡ÐµÐ½Ð¸Ðµ ÑÐ¿Ð¸ÑÐºÐ° ÑÑ…ÐµÐ¼', async () => {
     const response = await request(app)
         .get('/api/procedures');
 
@@ -56,7 +53,7 @@ test('GET: ïîëó÷åíèå ñïèñêà ñõåì', async () => {
     assert.ok(response.body.some(item => item.id === procedureId));
 });
 
-test('GET: ïîëó÷åíèå ñõåìû ïî ID', async () => {
+test('GET: Ð¿Ð¾Ð»ÑƒÑ‡ÐµÐ½Ð¸Ðµ ÑÑ…ÐµÐ¼Ñ‹ Ð¿Ð¾ ID', async () => {
     const response = await request(app)
         .get(`/api/procedures/${procedureId}`);
 
@@ -65,14 +62,15 @@ test('GET: ïîëó÷åíèå ñõåìû ïî ID', async () => {
     assert.deepEqual(response.body.raw_canvas_data, canvas);
 });
 
-test('PUT: îáíîâëåíèå ñõåìû', async () => {
+test('PUT: Ð¾Ð±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¸Ðµ ÑÑ…ÐµÐ¼Ñ‹', async () => {
     const updatedCanvas = {
         nodes: [
             {
                 id: 'step2',
                 type: 'technologicalStep',
-                data: { title: 'Îáíîâë¸ííûé øàã' }
-            }
+                data: { title: 'ÐžÐ±Ð½Ð¾Ð²Ð»Ñ‘Ð½Ð½Ñ‹Ð¹ ÑˆÐ°Ð³' }
+            },
+            { id: 'operation1', type: 'nestedOperation', data: { title: 'Ð’Ð»Ð¾Ð¶ÐµÐ½Ð½Ð°Ñ Ð¾Ð¿ÐµÑ€Ð°Ñ†Ð¸Ñ' } }
         ],
         edges: []
     };
@@ -93,7 +91,7 @@ test('PUT: îáíîâëåíèå ñõåìû', async () => {
     assert.deepEqual(saved.body.raw_canvas_data, updatedCanvas);
 });
 
-test('PATCH: èçìåíåíèå íàçâàíèÿ', async () => {
+test('PATCH: Ð¸Ð·Ð¼ÐµÐ½ÐµÐ½Ð¸Ðµ Ð½Ð°Ð·Ð²Ð°Ð½Ð¸Ñ', async () => {
     const response = await request(app)
         .patch(`/api/procedures/${procedureId}`)
         .send({ name: 'Renamed API Test' });
@@ -102,29 +100,29 @@ test('PATCH: èçìåíåíèå íàçâàíèÿ', async () => {
     assert.equal(response.body.name, 'Renamed API Test');
 });
 
-test('PUT: ñîõðàíåíèå âëîæåííîé ñõåìû', async () => {
+test('PUT: ÑÐ¾Ñ…Ñ€Ð°Ð½ÐµÐ½Ð¸Ðµ Ð²Ð»Ð¾Ð¶ÐµÐ½Ð½Ð¾Ð¹ ÑÑ…ÐµÐ¼Ñ‹', async () => {
     const response = await request(app)
-        .put(`/api/procedures/${procedureId}/graphs/graph1`)
+        .put(`/api/procedures/${procedureId}/graphs/operation1`)
         .send({
             parent_id: 'root',
             operation_id: 'operation1',
-            title: 'Âëîæåííàÿ îïåðàöèÿ',
+            title: 'Ð’Ð»Ð¾Ð¶ÐµÐ½Ð½Ð°Ñ Ð¾Ð¿ÐµÑ€Ð°Ñ†Ð¸Ñ',
             raw_canvas_data: canvas
         });
 
     assert.equal(response.status, 200);
 });
 
-test('GET: çàãðóçêà âëîæåííîé ñõåìû', async () => {
+test('GET: Ð·Ð°Ð³Ñ€ÑƒÐ·ÐºÐ° Ð²Ð»Ð¾Ð¶ÐµÐ½Ð½Ð¾Ð¹ ÑÑ…ÐµÐ¼Ñ‹', async () => {
     const response = await request(app)
-        .get(`/api/procedures/${procedureId}/graphs/graph1`);
+        .get(`/api/procedures/${procedureId}/graphs/operation1`);
 
     assert.equal(response.status, 200);
-    assert.equal(response.body.title, 'Âëîæåííàÿ îïåðàöèÿ');
+    assert.equal(response.body.title, 'Ð’Ð»Ð¾Ð¶ÐµÐ½Ð½Ð°Ñ Ð¾Ð¿ÐµÑ€Ð°Ñ†Ð¸Ñ');
     assert.deepEqual(response.body.raw_canvas_data, canvas);
 });
 
-test('DELETE: êàñêàäíîå óäàëåíèå ñõåìû è âëîæåííûõ ñõåì', async () => {
+test('DELETE: ÐºÐ°ÑÐºÐ°Ð´Ð½Ð¾Ðµ ÑƒÐ´Ð°Ð»ÐµÐ½Ð¸Ðµ ÑÑ…ÐµÐ¼Ñ‹ Ð¸ Ð²Ð»Ð¾Ð¶ÐµÐ½Ð½Ñ‹Ñ… ÑÑ…ÐµÐ¼', async () => {
     const response = await request(app)
         .delete(`/api/procedures/${procedureId}`);
 
@@ -137,7 +135,7 @@ test('DELETE: êàñêàäíîå óäàëåíèå ñõåìû è âëîæåííûõ ñõåì', async () => {
     assert.equal(nestedCount, 0);
 });
 
-test('GET: óäàë¸ííàÿ ñõåìà âîçâðàùàåò 404', async () => {
+test('GET: ÑƒÐ´Ð°Ð»Ñ‘Ð½Ð½Ð°Ñ ÑÑ…ÐµÐ¼Ð° Ð²Ð¾Ð·Ð²Ñ€Ð°Ñ‰Ð°ÐµÑ‚ 404', async () => {
     const response = await request(app)
         .get(`/api/procedures/${procedureId}`);
 

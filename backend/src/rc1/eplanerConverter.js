@@ -1,17 +1,17 @@
 'use strict';
 
 /**
- * Converts one React Flow graph into the EPlaner export representation.
+ * Преобразует один граф React Flow в формат экспорта EPlaner.
  *
- * `options` is optional to keep the original two-argument API working for
- * existing unit tests and callers. The export API passes `nestedGraphs` and
- * receives a self-contained hierarchy: each NESTED_OPERATION keeps its
- * referenceSubGraphId and carries the recursively converted subGraph.
+ * Параметр `options` необязателен: прежний вызов с двумя аргументами
+ * продолжает работать. При полном экспорте передаётся `nestedGraphs`,
+ * поэтому каждая NESTED_OPERATION сохраняет referenceSubGraphId и содержит
+ * рекурсивно преобразованный дочерний граф в поле subGraph.
  *
- * NOTE: workJS.md defines referenceSubGraphId but does not define how the
- * referenced subgraph payload is embedded. The `subGraph` property is the
- * explicit self-contained extension used by this editor; target EPlaner
- * import compatibility for that extension still requires its schema/parser.
+ * В workJS.md определён referenceSubGraphId, но не описано встраивание
+ * содержимого дочернего графа. Поле subGraph — расширение формата редактора,
+ * которое делает экспорт самодостаточным; совместимость этого расширения
+ * с целевым импортёром EPlaner требует отдельной проверки его схемы.
  */
 
 const COMMENT_NODE_TYPE = 'comment';
@@ -27,8 +27,8 @@ const SUPPORTED_NODE_TYPES = new Set([
     COMMENT_NODE_TYPE
 ]);
 
-// Preserve the error codes consumed by the original backend test suite and
-// any existing API clients. New nested-export errors keep their ERR_* names.
+// Сохраняем коды ошибок, которые используют существующие тесты и клиенты API.
+// Новые ошибки экспорта вложенных графов используют коды ERR_*.
 const LEGACY_ERROR_CODES = {
     ERR_DISCONNECTED_NODE: 'DISCONNECTED_NODE',
     ERR_STEP_TO_STEP: 'STEP_TO_STEP',
@@ -47,8 +47,8 @@ function createValidationError(code, message, nodeId) {
 }
 
 function throwValidationErrors(errors) {
-    // Keep the API error payload deterministic: the same rule can be reached
-    // through several graph-validation paths, but it should be reported once.
+    // Формируем предсказуемый ответ API: одно нарушение может быть обнаружено
+    // несколькими проверками, но в ответе оно должно присутствовать один раз.
     const uniqueErrors = [...new Map(errors.map(item => [
         `${item.code ?? ''}::${item.nodeId ?? ''}::${item.message}`,
         item
@@ -217,8 +217,8 @@ function getTerminalNodesWithoutReentering(startId, componentSet, outgoing, node
         const node = nodeMap.get(id);
         const nodeEdges = outgoing.get(id) ?? [];
         if (nodeEdges.length === 0) {
-            // A cycle may terminate at a final Step or at a Transition whose
-            // condition explicitly represents the terminal/exit condition.
+            // Цикл может завершаться конечным шагом или переходом, условие которого
+            // явно обозначает условие завершения или выхода из цикла.
             const hasTerminalCondition = node?.type === TRANSITION_NODE_TYPE &&
                 typeof node.data?.condition === 'string' &&
                 node.data.condition.trim().length > 0;
@@ -228,7 +228,7 @@ function getTerminalNodesWithoutReentering(startId, componentSet, outgoing, node
         }
 
         for (const edge of nodeEdges) {
-            // The exit branch must not re-enter its own cyclic component.
+            // Ветвь выхода не должна возвращаться в ту же циклическую компоненту.
             if (componentSet.has(edge.target)) return null;
             if (!visited.has(edge.target)) queue.push(edge.target);
         }
@@ -399,8 +399,8 @@ function stableTopologicalOrderByComponents(logicalNodes, outgoing, components) 
 }
 
 /**
- * Validate and topologically order one graph. Nested child graphs are
- * recursively converted when options.nestedGraphs is supplied.
+ * Проверяет один граф и упорядочивает его узлы топологически.
+ * Если передан options.nestedGraphs, дочерние графы преобразуются рекурсивно.
  */
 function validateAndConvert(rawCanvasData, procedureName, options) {
     const settings = options ?? null;
@@ -468,9 +468,9 @@ function validateAndConvert(rawCanvasData, procedureName, options) {
     );
     const logicalNodeIds = new Set(logicalNodes.map(node => node.id));
 
-    // Internal React Flow IDs remain stable for database edges. Optional
-    // exportId values let a technologist assign a business ID without
-    // breaking those internal references; every exported link is remapped.
+    // Внутренние ID React Flow остаются неизменными для связей в базе данных.
+    // Поле exportId позволяет задать внешний ID элемента, не меняя внутренние
+    // ссылки; при экспорте все связи преобразуются с учётом внешних ID.
     const exportIdByNodeId = new Map();
     const exportIdOwner = new Map();
     for (const node of logicalNodes) {
@@ -498,7 +498,7 @@ function validateAndConvert(rawCanvasData, procedureName, options) {
         exportIdByNodeId.set(node.id, exportId);
     }
 
-    // Comment links are visual annotations and are not part of the algorithm.
+    // Комментарии и связи с ними являются визуальными пометками, а не частью алгоритма.
     const logicalEdges = allEdges.filter(edge => {
         if (!edge || typeof edge.source !== 'string' || typeof edge.target !== 'string') {
             errors.push(createValidationError(
@@ -637,18 +637,18 @@ function validateAndConvert(rawCanvasData, procedureName, options) {
             const mode = data.mode ?? 'split';
 
             if (mode === 'split') {
-                if (nodeIncoming.length !== 1 || nodeOutgoing.length < 2) {
+                if (nodeIncoming.length !== 1 || nodeOutgoing.length < 2 || nodeOutgoing.length > 8) {
                     errors.push(createValidationError(
                         'ERR_INVALID_BRANCH_SPLIT',
-                        `Шина-разделитель "${node.id}" должна иметь одну входящую и минимум две исходящие связи`,
+                        `Шина-разделитель "${node.id}" должна иметь одну входящую и от 2 до 8 исходящих связей`,
                         node.id
                     ));
                 }
             } else if (mode === 'merge') {
-                if (nodeIncoming.length < 2 || nodeOutgoing.length !== 1) {
+                if (nodeIncoming.length < 2 || nodeIncoming.length > 8 || nodeOutgoing.length !== 1) {
                     errors.push(createValidationError(
                         'ERR_INVALID_BRANCH_MERGE',
-                        `Шина-объединитель "${node.id}" должна иметь минимум две входящие и одну исходящую связь`,
+                        `Шина-объединитель "${node.id}" должна иметь от 2 до 8 входящих и одну исходящую связь`,
                         node.id
                     ));
                 }
@@ -664,14 +664,14 @@ function validateAndConvert(rawCanvasData, procedureName, options) {
 
     throwValidationErrors(errors);
 
-    // Validate cycles before ordering. A valid technological loop is an SCC
-    // controlled by Transition conditions and an OR split with a separate
-    // branch reaching a terminal Step or a terminal Transition with a condition.
+    // Проверяем циклы до упорядочивания. Допустимый технологический цикл — это
+    // сильно связная компонента под управлением условий Transition и OR-шины,
+    // у которой отдельная ветвь ведёт к конечному Step или Transition с условием.
     throwValidationErrors(cycleAnalysis.errors);
 
-    // Topologically order the SCC condensation graph. Nodes inside a valid
-    // cycle are kept in their original canvas order; graph links still refer
-    // to IDs, so backward references represent the loop itself.
+    // Упорядочиваем граф компонент сильной связности. Узлы внутри допустимого
+    // цикла сохраняют исходный порядок холста; ссылки между ними остаются по ID
+    // и тем самым представляют обратные переходы цикла.
     const sortedIds = stableTopologicalOrderByComponents(
         logicalNodes,
         outgoing,
@@ -795,8 +795,8 @@ function validateAndConvert(rawCanvasData, procedureName, options) {
                     }
                 );
 
-                // Keep the ID reference from the parent record and include
-                // the fully converted child algorithm so the file is portable.
+                // Сохраняем ссылку на дочерний граф из родительской записи и встраиваем
+                // полностью преобразованный алгоритм, чтобы экспорт был самодостаточным.
                 operation.referenceSubGraphId = childGraph.graph_id;
                 operation.subGraph = {
                     id: childGraph.graph_id,
@@ -839,7 +839,7 @@ function validateAndConvert(rawCanvasData, procedureName, options) {
             return result;
         }
 
-        // All supported node types have an explicit export mapping above.
+        // Для всех поддерживаемых типов узлов выше задано явное преобразование.
     }).filter(Boolean);
 
     return {

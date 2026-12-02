@@ -39,7 +39,7 @@ function makeLinearGraph(prefix, { terminalType = 'technologicalStep' } = {}) {
     };
 }
 
-test('legacy two-argument export keeps the existing linear JSON contract', () => {
+test('экспорт с двумя аргументами сохраняет прежний контракт линейного JSON', () => {
     const graph = makeLinearGraph('root');
     const result = validateAndConvert(graph, 'MainProcedure');
 
@@ -56,7 +56,7 @@ test('legacy two-argument export keeps the existing linear JSON contract', () =>
     assert.equal('position' in result.algorithm.steps[0], false);
 });
 
-test('export embeds one saved nested graph while preserving referenceSubGraphId', () => {
+test('экспорт встраивает сохранённый вложенный граф и сохраняет referenceSubGraphId', () => {
     const root = makeLinearGraph('root', { terminalType: 'nestedOperation' });
     const child = makeLinearGraph('child');
     const result = validateAndConvert(root, 'MainProcedure', {
@@ -81,7 +81,7 @@ test('export embeds one saved nested graph while preserving referenceSubGraphId'
     );
 });
 
-test('export recursively embeds three levels of nested operations', () => {
+test('экспорт рекурсивно встраивает три уровня вложенных операций', () => {
     const root = makeLinearGraph('root', { terminalType: 'nestedOperation' });
     const child = makeLinearGraph('child', { terminalType: 'nestedOperation' });
     const grandchild = makeLinearGraph('grandchild');
@@ -115,7 +115,7 @@ test('export recursively embeds three levels of nested operations', () => {
     assert.equal(level2.algorithm.steps[0].config.action, 'START');
 });
 
-test('full export rejects an operation whose child graph has not been saved', () => {
+test('полный экспорт отклоняет операцию без сохранённого дочернего графа', () => {
     const root = makeLinearGraph('root', { terminalType: 'nestedOperation' });
 
     assert.throws(
@@ -131,7 +131,7 @@ test('full export rejects an operation whose child graph has not been saved', ()
     );
 });
 
-test('full export rejects a child graph attached to the wrong parent', () => {
+test('полный экспорт отклоняет дочерний граф с неверным родителем', () => {
     const root = makeLinearGraph('root', { terminalType: 'nestedOperation' });
 
     assert.throws(
@@ -152,7 +152,7 @@ test('full export rejects a child graph attached to the wrong parent', () => {
     );
 });
 
-test('comments and their visual links are excluded from exported child algorithms', () => {
+test('комментарии и визуальные связи не включаются в экспорт дочерних алгоритмов', () => {
     const graph = makeLinearGraph('root');
     graph.nodes.push({
         id: 'note_1',
@@ -171,7 +171,7 @@ test('comments and their visual links are excluded from exported child algorithm
     assert.equal(result.algorithm.steps.some(step => step.id === 'note_1'), false);
 });
 
-test('AND/OR branch buses remain in the exported sequence with their links', () => {
+test('шины AND/OR сохраняются в экспортной последовательности вместе со связями', () => {
     const graph = {
         nodes: [
             { id: 'start', type: 'technologicalStep', data: { title: 'Старт' } },

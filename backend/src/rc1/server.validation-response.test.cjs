@@ -3,19 +3,22 @@ const assert = require('node:assert/strict');
 const request = require('supertest');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
-const testDbPath = path.join(__dirname, 'test-validation-response.db');
+const testDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eplaner-validation-test-'));
+const testDbPath = path.join(testDbDir, 'test-validation-response.db');
 process.env.DB_PATH = testDbPath;
 
 const { app, db } = require('./server');
+const BACKEND_RELEASE = require('./release');
 
 after(() => {
     db.close();
-    if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
+    fs.rmSync(testDbDir, { recursive: true, force: true });
     delete process.env.DB_PATH;
 });
 
-test('export validation response contains one structured copy, not duplicated text', async () => {
+test('ответ проверки экспорта содержит структурированный список ошибок без повторов', async () => {
     const created = await request(app)
         .post('/api/procedures')
         .send({
@@ -52,12 +55,12 @@ test('export validation response contains one structured copy, not duplicated te
     assert.equal(response.body.error.includes(detailedMessages), false);
 });
 
-test('health endpoint reports the packaged backend release', async () => {
+test('маршрут проверки состояния возвращает версию Backend из единого источника', async () => {
     const response = await request(app).get('/api/health');
     assert.equal(response.status, 200);
     assert.deepEqual(response.body, {
         status: 'ok',
         service: 'eplaner-backend',
-        release: 'eplaner-final-2026.11.29.2'
+        release: BACKEND_RELEASE
     });
 });

@@ -36,7 +36,7 @@ function makeLinearAlgorithm(prefix = 'main') {
     };
 }
 
-test('imports a linear EPlaner JSON export and restores node data and links', () => {
+test('импортирует линейный JSON EPlaner и восстанавливает данные узлов и связи', () => {
     const imported = importEplanerDocument({
         schemaVersion: '2026.1',
         procedureCode: 'MilkPasteurization',
@@ -54,7 +54,7 @@ test('imports a linear EPlaner JSON export and restores node data and links', ()
     assert.deepEqual(imported.nestedGraphs, []);
 });
 
-test('imports AND split and merge buses with exact React Flow handle assignments', () => {
+test('импортирует шины AND-разветвления и объединения с правильными handles React Flow', () => {
     const imported = importEplanerDocument({
         procedureCode: 'ParallelProcess',
         algorithm: {
@@ -89,7 +89,7 @@ test('imports AND split and merge buses with exact React Flow handle assignments
     assert.equal(new Set(edges.map(edge => `${edge.source}::${edge.target}`)).size, edges.length);
 });
 
-test('imports nested operations recursively and assigns graph IDs compatible with editor navigation', () => {
+test('рекурсивно импортирует вложенные операции и назначает ID графов для навигации редактора', () => {
     const childAlgorithm = makeLinearAlgorithm('child');
     const document = {
         procedureCode: 'NestedProcedure',
@@ -119,7 +119,7 @@ test('imports nested operations recursively and assigns graph IDs compatible wit
     assert.equal(imported.nestedGraphs[0].raw_canvas_data.edges.length, 2);
 });
 
-test('rejects nested operations when the exported file omits the child graph payload', () => {
+test('отклоняет вложенную операцию, если в экспорте отсутствуют данные дочернего графа', () => {
     assert.throws(
         () => importEplanerDocument({
             procedureCode: 'MissingChild',
@@ -132,7 +132,7 @@ test('rejects nested operations when the exported file omits the child graph pay
     );
 });
 
-test('rejects references to missing exported elements', () => {
+test('отклоняет ссылки на отсутствующие экспортные элементы', () => {
     assert.throws(
         () => importEplanerDocument({
             procedureCode: 'BrokenLinks',
@@ -145,7 +145,7 @@ test('rejects references to missing exported elements', () => {
     );
 });
 
-test('imports raw React Flow JSON for a simple canvas', () => {
+test('импортирует исходный JSON React Flow для простой схемы', () => {
     const imported = importEplanerDocument({
         name: 'RawCanvas',
         nodes: [{ id: 'step', type: 'technologicalStep', position: { x: 10, y: 20 }, data: { title: 'Шаг' } }],
@@ -157,7 +157,7 @@ test('imports raw React Flow JSON for a simple canvas', () => {
     assert.equal(imported.rootCanvasData.nodes[0].data.title, 'Шаг');
 });
 
-test('rejects invalid JSON strings and unsupported node types', () => {
+test('отклоняет некорректные JSON-строки и неподдерживаемые типы узлов', () => {
     assert.throws(() => importEplanerDocument('{bad json'), error => error.code === 'ERR_INVALID_JSON');
     assert.throws(
         () => importEplanerDocument({ nodes: [{ id: 'n1', type: 'unknown' }], edges: [] }),
@@ -166,7 +166,7 @@ test('rejects invalid JSON strings and unsupported node types', () => {
 });
 
 
-test('imports a document produced by the project exporter without losing a saved nested graph', () => {
+test('импортирует документ экспортёра проекта без потери сохранённого вложенного графа', () => {
     const root = {
         nodes: [
             { id: 'root_step', type: 'technologicalStep', data: { title: 'Старт', actionType: 'START' } },
@@ -212,7 +212,7 @@ test('imports a document produced by the project exporter without losing a saved
 });
 
 
-test('keeps nested graph API IDs separate from custom exported operation IDs', () => {
+test('разделяет API ID вложенного графа и пользовательский экспортный ID операции', () => {
     const imported = importEplanerDocument({
         procedureCode: 'CustomOperationId',
         algorithm: {
@@ -242,7 +242,7 @@ test('keeps nested graph API IDs separate from custom exported operation IDs', (
     assert.equal(imported.nestedGraphs[0].graph_id, 'operation-internal-id');
 });
 
-test('rejects semantically invalid EPlaner algorithms before they can be saved', () => {
+test('отклоняет семантически некорректные алгоритмы EPlaner до сохранения', () => {
     assert.throws(
         () => importEplanerDocument({
             procedureCode: 'DisconnectedProcess',
@@ -257,7 +257,7 @@ test('rejects semantically invalid EPlaner algorithms before they can be saved',
     );
 });
 
-test('imports raw canvas payloads stored as JSON strings and removes transient UI selection state', () => {
+test('импортирует JSON-строку холста и удаляет временное состояние выделения интерфейса', () => {
     const imported = importEplanerDocument({
         name: 'RawCanvasString',
         raw_canvas_data: JSON.stringify({
@@ -280,7 +280,7 @@ test('imports raw canvas payloads stored as JSON strings and removes transient U
     assert.equal(node.data.title, 'Восстановленный шаг');
 });
 
-test('round-trips an OR split/merge through the project exporter and importer', () => {
+test('проверяет полный цикл экспорта и импорта OR-разветвления и объединения', () => {
     const sourceCanvas = {
         nodes: [
             { id: 'start', type: 'technologicalStep', position: { x: 100, y: 0 }, data: { title: 'Старт' } },
@@ -315,7 +315,7 @@ test('round-trips an OR split/merge through the project exporter and importer', 
 });
 
 
-test('lays out imported branching algorithms vertically with parallel branches side by side', () => {
+test('располагает импортированные ветвящиеся алгоритмы вертикально, параллельные ветви — рядом', () => {
     const imported = importEplanerDocument({
         procedureCode: 'VerticalBranchLayout',
         algorithm: {
@@ -344,7 +344,7 @@ test('lays out imported branching algorithms vertically with parallel branches s
     assert.equal(imported.rootCanvasData.edges.length, 8);
 });
 
-test('lays out nested operation child graphs vertically as well', () => {
+test('располагает дочерние графы вложенных операций вертикально', () => {
     const imported = importEplanerDocument({
         procedureCode: 'NestedVerticalLayout',
         algorithm: {
@@ -368,7 +368,7 @@ test('lays out nested operation child graphs vertically as well', () => {
     assert.ok(childPositions.get('nested_transition').y < childPositions.get('nested_step_2').y);
 });
 
-test('top-down layout handles cycles without losing nodes or producing invalid coordinates', () => {
+test('вертикальная раскладка обрабатывает циклы без потери узлов и некорректных координат', () => {
     const nodes = [
         { id: 'start', type: 'technologicalStep', width: 200, height: 80 },
         { id: 'loop', type: 'logicalTransition', width: 200, height: 40 },
@@ -393,4 +393,98 @@ test('top-down layout handles cycles without losing nodes or producing invalid c
     }
     assert.ok(laidOut.nodes.find(node => node.id === 'start').position.y
         < laidOut.nodes.find(node => node.id === 'loop').position.y);
+});
+
+
+test('отклоняет бесконечные и нечисловые координаты вместо незаметной подмены', () => {
+    for (const position of [
+        { x: Number.NaN, y: 10 },
+        { x: Number.POSITIVE_INFINITY, y: 10 },
+        { x: 10, y: '20' },
+        { x: 10, y: null },
+        { x: 10 }
+    ]) {
+        assert.throws(
+            () => importEplanerDocument({
+                name: 'InvalidCoordinates',
+                nodes: [{ id: 'step', type: 'technologicalStep', position, data: { title: 'Шаг' } }],
+                edges: []
+            }),
+            error => error.code === 'ERR_INVALID_NODE_POSITION'
+        );
+    }
+});
+
+test('сохраняет разные связи React Flow между одной парой узлов при разных handles', () => {
+    const imported = importEplanerDocument({
+        name: 'ParallelEdges',
+        nodes: [
+            { id: 'source', type: 'technologicalStep', position: { x: 0, y: 0 }, data: { title: 'Источник' } },
+            { id: 'target', type: 'logicalTransition', position: { x: 200, y: 0 }, data: { condition: 'ready' } }
+        ],
+        edges: [
+            { id: 'edge-a', source: 'source', target: 'target', sourceHandle: 'out-1', targetHandle: 'in-1' },
+            { id: 'edge-b', source: 'source', target: 'target', sourceHandle: 'out-2', targetHandle: 'in-2' }
+        ]
+    });
+    assert.equal(imported.rootCanvasData.edges.length, 2);
+    assert.deepEqual(imported.rootCanvasData.edges.map(edge => [edge.sourceHandle, edge.targetHandle]), [
+        ['out-1', 'in-1'],
+        ['out-2', 'in-2']
+    ]);
+});
+
+
+test('сохраняет exportId и конфигурацию STEP и TRANSITION при полном round-trip', () => {
+    const sourceCanvas = {
+        nodes: [
+            {
+                id: 'internal_step',
+                type: 'technologicalStep',
+                position: { x: 10, y: 20 },
+                data: {
+                    title: 'Подготовка сырья',
+                    exportId: 'step-export-01',
+                    actionType: 'FEED',
+                    variables: ['tank.level', 'pump.status']
+                }
+            },
+            {
+                id: 'internal_transition',
+                type: 'logicalTransition',
+                position: { x: 10, y: 120 },
+                data: {
+                    exportId: 'transition-export-01',
+                    condition: 'tank.level > 10',
+                    timeout: 45
+                }
+            },
+            {
+                id: 'internal_finish',
+                type: 'technologicalStep',
+                position: { x: 10, y: 220 },
+                data: { title: 'Завершение' }
+            }
+        ],
+        edges: [
+            { id: 'edge_1', source: 'internal_step', target: 'internal_transition' },
+            { id: 'edge_2', source: 'internal_transition', target: 'internal_finish' }
+        ]
+    };
+
+    const exported = validateAndConvert(sourceCanvas, 'Проверка round-trip');
+    const imported = importEplanerDocument(exported);
+    const reExported = validateAndConvert(
+        imported.rootCanvasData,
+        imported.name,
+        { graphId: 'root', nestedGraphs: imported.nestedGraphs }
+    );
+
+    const step = reExported.algorithm.steps.find(item => item.id === 'step-export-01');
+    const transition = reExported.algorithm.steps.find(item => item.id === 'transition-export-01');
+    assert.equal(step.name, 'Подготовка сырья');
+    assert.equal(step.config.action, 'FEED');
+    assert.deepEqual(step.config.variables, ['tank.level', 'pump.status']);
+    assert.equal(transition.rules.expression, 'tank.level > 10');
+    assert.equal(transition.rules.maxWaitTimeSeconds, 45);
 });

@@ -5,15 +5,17 @@ const assert = require('node:assert/strict');
 const request = require('supertest');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
-const testDbPath = path.join(__dirname, 'test-import.db');
+const testDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eplaner-import-test-'));
+const testDbPath = path.join(testDbDir, 'test-import.db');
 process.env.DB_PATH = testDbPath;
 
 const { app, db } = require('./server');
 
 after(() => {
     db.close();
-    if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
+    fs.rmSync(testDbDir, { recursive: true, force: true });
     delete process.env.DB_PATH;
 });
 
@@ -46,7 +48,7 @@ const nestedExport = {
     }
 };
 
-test('POST /api/procedures/import imports root and nested graphs in one operation', async () => {
+test('POST /api/procedures/import атомарно импортирует корневой и вложенные графы', async () => {
     const response = await request(app)
         .post('/api/procedures/import')
         .send({ document: nestedExport, fileName: 'process.json' });
@@ -68,7 +70,7 @@ test('POST /api/procedures/import imports root and nested graphs in one operatio
     assert.equal(child.body.raw_canvas_data.edges.length, 2);
 });
 
-test('POST /api/procedures/import rejects invalid content without inserting a partial procedure', async () => {
+test('POST /api/procedures/import отклоняет некорректные данные без частичного сохранения процедуры', async () => {
     const before = db.prepare('SELECT COUNT(*) AS count FROM procedures').get().count;
     const response = await request(app)
         .post('/api/procedures/import')
@@ -80,7 +82,7 @@ test('POST /api/procedures/import rejects invalid content without inserting a pa
     assert.equal(afterCount, before);
 });
 
-test('POST /api/procedures/import accepts raw React Flow JSON', async () => {
+test('POST /api/procedures/import принимает исходный JSON React Flow', async () => {
     const response = await request(app)
         .post('/api/procedures/import')
         .send({
@@ -95,4 +97,47 @@ test('POST /api/procedures/import accepts raw React Flow JSON', async () => {
     assert.equal(response.body.name, 'raw-backup');
     const loaded = await request(app).get(`/api/procedures/${response.body.id}`);
     assert.equal(loaded.body.raw_canvas_data.nodes[0].data.title, 'Восстановленный шаг');
+});
+
+
+test('POST /api/procedures/import отменяет сохранение корня и вложенных графов при ошибке вставки дочернего графа', async () => {
+    const before = db.prepare('SELECT COUNT(*) AS count FROM procedures').get().count;
+    const nestedBefore = db.prepare('SELECT COUNT(*) AS count FROM nested_graphs').get().count;
+    db.exec(`
+        CREATE TRIGGER fail_nested_graph_insert
+        BEFORE INSERT ON nested_graphs
+        WHEN NEW.graph_id = 'operation'
+        BEGIN
+            SELECT RAISE(ABORT, 'контролируемая ошибка теста');
+        END;
+    `);
+
+    const response = await request(app).post('/api/procedures/import').send({
+        document: {
+            procedureCode: 'RollbackProcedure',
+            algorithm: {
+                type: 'SEQUENTIAL_FLOW',
+                steps: [
+                    { id: 'root_step', type: 'STEP', name: 'Старт', nextElementId: 'root_transition' },
+                    { id: 'root_transition', type: 'TRANSITION', rules: { expression: 'ready' }, nextElementId: 'operation' },
+                    {
+                        id: 'operation', name: 'Дочерняя операция', type: 'NESTED_OPERATION',
+                        referenceSubGraphId: 'operation', nextElementId: null,
+                        subGraph: { id: 'operation', title: 'Дочерняя операция', algorithm: {
+                            type: 'SEQUENTIAL_FLOW', steps: [
+                                { id: 's1', type: 'STEP', name: 'Шаг 1', nextElementId: 't1' },
+                                { id: 't1', type: 'TRANSITION', rules: { expression: 'ready' }, nextElementId: 's2' },
+                                { id: 's2', type: 'STEP', name: 'Шаг 2', nextElementId: null }
+                            ]
+                        } }
+                    }
+                ]
+            }
+        }
+    });
+
+    assert.equal(response.status, 500);
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM procedures').get().count, before);
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM nested_graphs').get().count, nestedBefore);
+    db.exec('DROP TRIGGER fail_nested_graph_insert');
 });
