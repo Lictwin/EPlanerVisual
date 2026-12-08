@@ -72,6 +72,11 @@ test('PUT: ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½', async () => {
                 id: 'step2',
                 type: 'technologicalStep',
                 data: { title: 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½' }
+            },
+            {
+                id: 'graph1',
+                type: 'nestedOperation',
+                data: { title: 'Nested operation' }
             }
         ],
         edges: []
@@ -107,7 +112,7 @@ test('PUT: ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï
         .put(`/api/procedures/${procedureId}/graphs/graph1`)
         .send({
             parent_id: 'root',
-            operation_id: 'operation1',
+            operation_id: 'graph1',
             title: 'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½',
             raw_canvas_data: canvas
         });

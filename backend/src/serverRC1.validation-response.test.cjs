@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const request = require('supertest');
 const fs = require('node:fs');
 const path = require('node:path');
+const release = require('./rc1/release');
 
 const testDbPath = path.join(__dirname, 'test-validation-response.db');
 process.env.DB_PATH = testDbPath;
@@ -58,6 +59,6 @@ test('health endpoint reports the packaged backend release', async () => {
     assert.deepEqual(response.body, {
         status: 'ok',
         service: 'eplaner-backend',
-        release: 'eplaner-final-2026.11.29.2'
+        release
     });
 });
