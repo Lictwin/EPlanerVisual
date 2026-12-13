@@ -34,7 +34,12 @@ export function PropertiesPanel() {
                 value: data.conditionValue
             }
             : null;
-    const conditionParts = storedConditionParts ?? parseConditionExpression(currentCondition);
+    const parsedConditionParts = parseConditionExpression(currentCondition);
+    const storedPartsMatchCondition = storedConditionParts !== null &&
+        (currentCondition.trim().length === 0 ||
+            formatConditionExpression(storedConditionParts) === currentCondition.trim());
+    const conditionParts = parsedConditionParts ??
+        (storedPartsMatchCondition ? storedConditionParts : null);
     const canUseConditionBuilder = currentCondition.trim().length === 0 || conditionParts !== null;
     const knownVariables = [...new Set(nodes.flatMap(node => {
         const variables = node.data?.variables;

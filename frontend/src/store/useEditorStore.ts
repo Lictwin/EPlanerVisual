@@ -259,6 +259,7 @@ export const useEditorStore = create<Store>((set, get) => {
     const saveCurrentGraph = async () => {
         const state = get();
         const procedureId = state.activeProcedureId;
+        const version = procedureVersion;
 
         if (!procedureId) {
             throw new Error('Сначала сохраните основную схему');
@@ -269,7 +270,9 @@ export const useEditorStore = create<Store>((set, get) => {
             edges: state.edges
         };
 
-        set({ saveStatus: 'saving', saveError: null });
+        if (get().activeProcedureId === procedureId && version === procedureVersion) {
+            set({ saveStatus: 'saving', saveError: null });
+        }
 
         try {
             if (state.currentGraphId === 'root') {
@@ -321,16 +324,18 @@ export const useEditorStore = create<Store>((set, get) => {
                 }
             }
 
-            if (get().activeProcedureId === procedureId) {
+            if (get().activeProcedureId === procedureId && version === procedureVersion) {
                 set({ saveStatus: 'saved', saveError: null });
             }
         } catch (error) {
-            set({
-                saveStatus: 'error',
-                saveError: error instanceof Error
-                    ? error.message
-                    : 'Не удалось сохранить схему'
-            });
+            if (get().activeProcedureId === procedureId && version === procedureVersion) {
+                set({
+                    saveStatus: 'error',
+                    saveError: error instanceof Error
+                        ? error.message
+                        : 'Не удалось сохранить схему'
+                });
+            }
 
             throw error;
         }

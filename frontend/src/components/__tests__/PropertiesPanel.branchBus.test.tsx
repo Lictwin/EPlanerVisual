@@ -60,4 +60,39 @@ describe('PropertiesPanel branch bus settings', () => {
             branchType: 'OR'
         });
     });
+
+    it('keeps a complex condition out of the simple builder when stale parts are present', () => {
+        const condition = 'A > 0 && B < 5';
+        useEditorStore.setState({
+            nodes: [{
+                id: 'test-transition',
+                type: 'logicalTransition',
+                position: { x: 0, y: 0 },
+                selected: true,
+                data: {
+                    condition,
+                    conditionVariable: 'A',
+                    conditionOperator: '>',
+                    conditionValue: '0'
+                }
+            }],
+            updateNodeData
+        });
+
+        render(<PropertiesPanel />);
+
+        expect(screen.queryByLabelText('Переменная:')).toBeNull();
+        const conditionInput = document.querySelector<HTMLInputElement>(
+            'input[placeholder="Можно ввести сложное условие вручную"]'
+        );
+        expect(conditionInput?.value).toBe(condition);
+
+        fireEvent.change(conditionInput!, {
+            target: { value: 'A > 1 && B < 5' }
+        });
+
+        expect(updateNodeData).toHaveBeenCalledWith('test-transition', expect.objectContaining({
+            condition: 'A > 1 && B < 5'
+        }));
+    });
 });
