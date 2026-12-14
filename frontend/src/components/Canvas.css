@@ -1,0 +1,155 @@
+.canvas-header {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    right: 76px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    pointer-events: none;
+}
+
+.canvas-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 2px 7px;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #555 transparent;
+    pointer-events: auto;
+}
+
+.canvas-toolbar > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.canvas-button {
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 5px;
+    cursor: pointer;
+    color: #fff;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.canvas-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.canvas-button-secondary {
+    background: #3a3a3a;
+    border: 1px solid #555;
+}
+
+.canvas-button-secondary:disabled {
+    background: #262626;
+    color: #777;
+}
+
+.canvas-button-primary {
+    background: #4a9eff;
+    border: 1px solid #4a9eff;
+    padding-inline: 20px;
+}
+
+.canvas-button-export {
+    background: #2e7d32;
+    border: 1px solid #2e7d32;
+    padding-inline: 20px;
+}
+
+.canvas-button-export:disabled {
+    background: #555;
+    border-color: #555;
+    opacity: 0.8;
+}
+
+.canvas-breadcrumbs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 14px;
+    box-sizing: border-box;
+    border: 1px solid #444;
+    border-radius: 18px;
+    background: rgba(38, 38, 38, 0.96);
+    color: #ccc;
+    font-size: 13px;
+    white-space: nowrap;
+    scrollbar-width: thin;
+    scrollbar-color: #555 transparent;
+    pointer-events: auto;
+}
+
+.canvas-breadcrumb-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.canvas-breadcrumb-separator {
+    color: #777;
+}
+
+.canvas-breadcrumb-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #aaa;
+    font: inherit;
+    cursor: pointer;
+}
+
+.canvas-breadcrumb-link:hover,
+.canvas-breadcrumb-link:focus-visible {
+    color: #fff;
+    text-decoration: underline;
+}
+
+.canvas-breadcrumb-current {
+    color: #6eb3ff;
+    font-weight: 600;
+}
+
+@media (max-width: 700px) {
+    .canvas-header {
+        top: 8px;
+        left: 8px;
+        right: 58px;
+        gap: 6px;
+    }
+
+    .canvas-toolbar {
+        gap: 6px;
+        padding-bottom: 5px;
+    }
+
+    .canvas-button {
+        min-height: 38px;
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+
+    .canvas-breadcrumbs {
+        max-width: 100%;
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+}
