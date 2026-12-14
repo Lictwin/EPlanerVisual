@@ -301,7 +301,7 @@ function CanvasInner({ onBack }: CanvasProps) {
             setExporting(true);
 
             const response = await fetch(
-                `http://localhost:3001/api/procedures/${activeProcedureId}/export`,
+                `http://localhost:3000/api/procedures/${activeProcedureId}/export`,
                 {
                     method: 'POST',
                     headers: {

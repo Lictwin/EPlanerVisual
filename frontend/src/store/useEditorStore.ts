@@ -12,7 +12,7 @@ import type {
     EdgeChange
 } from '@xyflow/react';
 
-const API_URL = 'http://localhost:3001/api/procedures';
+const API_URL = 'http://localhost:3000/api/procedures';
 const HISTORY_LIMIT = 100;
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';

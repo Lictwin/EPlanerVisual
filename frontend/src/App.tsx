@@ -5,7 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { useEditorStore } from './store/useEditorStore';
 
-const API_URL = 'http://localhost:3001/api/procedures';
+const API_URL = 'http://localhost:3000/api/procedures';
 
 type ProcedureSummary = {
     id: number;
