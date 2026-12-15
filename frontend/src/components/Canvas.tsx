@@ -301,17 +301,11 @@ function CanvasInner({ onBack }: CanvasProps) {
             setExporting(true);
 
             const response = await fetch(
-                `http://localhost:3000/api/procedures/${activeProcedureId}/export`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        raw_canvas_data: { nodes, edges }
-                    })
-                }
-            );
+    `http://localhost:3000/api/procedures/${activeProcedureId}/export?download=true`,
+    {
+        method: 'GET'
+    }
+);
 
             if (!response.ok) {
                 const result = await response.json().catch(() => ({}));

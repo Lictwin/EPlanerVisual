@@ -1,6 +1,11 @@
 node_modules/
 dist/
+release/
 .env
 .DS_Store
 *.db
 *.db-journal
+
+# Базы-шаблоны для запуска Electron
+!backend/prisma/installer-seed.db
+!backend-build/prisma/installer-seed.db

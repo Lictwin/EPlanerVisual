@@ -16,12 +16,20 @@ type ProcedureSummary = {
 
 export default function App() {
     const [screen, setScreen] = useState<'list' | 'editor'>('list');
+    const [createDialogOpen, setCreateDialogOpen] = useState(false);
+    const [newProcedureName, setNewProcedureName] = useState('Новая схема');
+    const [creating, setCreating] = useState(false);
     const [procedures, setProcedures] = useState<ProcedureSummary[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [busyId, setBusyId] = useState<number | null>(null);
     const [importing, setImporting] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
+
+    // Состояния окна переименования
+    const [renameTarget, setRenameTarget] = useState<ProcedureSummary | null>(null);
+    const [renameName, setRenameName] = useState('');
+    const [renaming, setRenaming] = useState(false);
 
     const startProcedure = useEditorStore(state => state.startProcedure);
     const loadProcedure = useEditorStore(state => state.loadProcedure);
@@ -93,25 +101,22 @@ export default function App() {
 
     // Создание схемы
     const createProcedure = async () => {
-        const name = prompt('Название новой схемы:', 'Новая схема');
+        const name = newProcedureName.trim();
 
-        if (name === null) return;
-
-        if (!name.trim()) {
+        if (!name) {
             alert('Название схемы не может быть пустым.');
             return;
         }
+
+        setCreating(true);
 
         try {
             const response = await fetch(API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    name: name.trim(),
-                    raw_canvas_data: {
-                        nodes: [],
-                        edges: []
-                    }
+                    name,
+                    raw_canvas_data: { nodes: [], edges: [] }
                 })
             });
 
@@ -121,6 +126,7 @@ export default function App() {
                 throw new Error(result.error || 'Не удалось создать схему');
             }
 
+            setCreateDialogOpen(false);
             startProcedure(result.id, result.name);
             setScreen('editor');
         } catch (err) {
@@ -129,6 +135,8 @@ export default function App() {
                     ? err.message
                     : 'Ошибка создания схемы'
             );
+        } finally {
+            setCreating(false);
         }
     };
 
@@ -142,14 +150,17 @@ export default function App() {
             alert('Выберите файл с расширением .json.');
             return;
         }
+
         if (file.size > 25 * 1024 * 1024) {
             alert('Файл слишком большой. Максимальный размер — 25 МБ.');
             return;
         }
 
         setImporting(true);
+
         try {
             let document: unknown;
+
             try {
                 document = JSON.parse(await file.text());
             } catch {
@@ -161,6 +172,7 @@ export default function App() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ document, fileName: file.name })
             });
+
             const result = await response.json().catch(() => ({}));
 
             if (!response.ok) {
@@ -195,20 +207,33 @@ export default function App() {
         }
     };
 
-    // Переименование схемы
-    const renameProcedure = async (procedure: ProcedureSummary) => {
-        const name = prompt('Новое название схемы:', procedure.name);
+    // Открытие окна переименования
+    const renameProcedure = (procedure: ProcedureSummary) => {
+        setRenameTarget(procedure);
+        setRenameName(procedure.name);
+    };
 
-        if (name === null || !name.trim()) return;
+    // Сохранение нового названия
+    const submitRename = async () => {
+        if (!renameTarget || renaming) return;
+
+        const name = renameName.trim();
+
+        if (!name) {
+            alert('Название схемы не может быть пустым.');
+            return;
+        }
+
+        setRenaming(true);
 
         try {
-            const response = await fetch(`${API_URL}/${procedure.id}`, {
+            const response = await fetch(`${API_URL}/${renameTarget.id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: name.trim() })
+                body: JSON.stringify({ name })
             });
 
-            const result = await response.json();
+            const result = await response.json().catch(() => ({}));
 
             if (!response.ok) {
                 throw new Error(
@@ -216,6 +241,7 @@ export default function App() {
                 );
             }
 
+            setRenameTarget(null);
             await refreshProcedures();
         } catch (err) {
             alert(
@@ -223,6 +249,8 @@ export default function App() {
                     ? err.message
                     : 'Ошибка переименования'
             );
+        } finally {
+            setRenaming(false);
         }
     };
 
@@ -327,6 +355,7 @@ export default function App() {
                             onChange={handleImportFile}
                             style={{ display: 'none' }}
                         />
+
                         <button
                             type="button"
                             disabled={importing}
@@ -335,14 +364,197 @@ export default function App() {
                         >
                             {importing ? 'Импортирую…' : 'Импорт JSON'}
                         </button>
+
                         <button
-                            onClick={createProcedure}
+                            type="button"
+                            onClick={() => {
+                                setNewProcedureName('Новая схема');
+                                setCreateDialogOpen(true);
+                            }}
                             style={primaryButton}
                         >
                             ＋ Создать новую схему
                         </button>
                     </div>
                 </header>
+
+                {createDialogOpen && (
+                    <div
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 1000,
+                            background: 'rgba(0, 0, 0, 0.65)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: 20
+                        }}
+                    >
+                        <form
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                void createProcedure();
+                            }}
+                            style={{
+                                width: '100%',
+                                maxWidth: 420,
+                                background: '#252525',
+                                border: '1px solid #444',
+                                borderRadius: 12,
+                                padding: 24,
+                                boxShadow: '0 16px 48px rgba(0,0,0,0.4)'
+                            }}
+                        >
+                            <h2 style={{ marginTop: 0 }}>
+                                Создание новой схемы
+                            </h2>
+
+                            <label style={{ display: 'block', marginBottom: 8 }}>
+                                Название схемы
+                            </label>
+
+                            <input
+                                autoFocus
+                                value={newProcedureName}
+                                onChange={(event) => setNewProcedureName(event.target.value)}
+                                style={{
+                                    width: '100%',
+                                    boxSizing: 'border-box',
+                                    padding: 10,
+                                    borderRadius: 6,
+                                    border: '1px solid #555',
+                                    background: '#1b1b1b',
+                                    color: '#fff',
+                                    fontSize: 14
+                                }}
+                            />
+
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'flex-end',
+                                    gap: 10,
+                                    marginTop: 20
+                                }}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => setCreateDialogOpen(false)}
+                                    disabled={creating}
+                                    style={secondaryButton}
+                                >
+                                    Отмена
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={creating}
+                                    style={{
+                                        ...primaryButton,
+                                        opacity: creating ? 0.7 : 1
+                                    }}
+                                >
+                                    {creating ? 'Создаю...' : 'Создать'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                )}
+
+                {/* Окно переименования */}
+                {renameTarget && (
+                    <div
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 1001,
+                            background: 'rgba(0, 0, 0, 0.65)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: 20
+                        }}
+                        onMouseDown={(event) => {
+                            if (
+                                event.target === event.currentTarget &&
+                                !renaming
+                            ) {
+                                setRenameTarget(null);
+                            }
+                        }}
+                    >
+                        <form
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                void submitRename();
+                            }}
+                            style={{
+                                width: '100%',
+                                maxWidth: 420,
+                                background: '#252525',
+                                border: '1px solid #444',
+                                borderRadius: 12,
+                                padding: 24,
+                                boxShadow: '0 16px 48px rgba(0,0,0,0.4)'
+                            }}
+                        >
+                            <h2 style={{ marginTop: 0 }}>
+                                Переименовать схему
+                            </h2>
+
+                            <label style={{ display: 'block', marginBottom: 8 }}>
+                                Новое название
+                            </label>
+
+                            <input
+                                autoFocus
+                                value={renameName}
+                                onChange={(event) => setRenameName(event.target.value)}
+                                disabled={renaming}
+                                style={{
+                                    width: '100%',
+                                    boxSizing: 'border-box',
+                                    padding: 10,
+                                    borderRadius: 6,
+                                    border: '1px solid #555',
+                                    background: '#1b1b1b',
+                                    color: '#fff',
+                                    fontSize: 14
+                                }}
+                            />
+
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'flex-end',
+                                    gap: 10,
+                                    marginTop: 20
+                                }}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => setRenameTarget(null)}
+                                    disabled={renaming}
+                                    style={secondaryButton}
+                                >
+                                    Отмена
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={renaming}
+                                    style={{
+                                        ...primaryButton,
+                                        opacity: renaming ? 0.7 : 1
+                                    }}
+                                >
+                                    {renaming ? 'Сохраняю...' : 'Сохранить'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                )}
 
                 <section
                     style={{
@@ -470,7 +682,8 @@ export default function App() {
                                         </button>
 
                                         <button
-                                            onClick={() => void renameProcedure(procedure)}
+                                            type="button"
+                                            onClick={() => renameProcedure(procedure)}
                                             style={secondaryButton}
                                         >
                                             Переименовать

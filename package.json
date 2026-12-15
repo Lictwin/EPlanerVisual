@@ -1,11 +1,18 @@
+
 {
   "name": "eplanervisual",
   "version": "1.0.0",
-  "description": "Содержит визуальную часть для рисования последовательности работы программы",
-  "main": "index.js",
-    "scripts": {
+  "description": "EPlanerVisual desktop application",
+  "main": "electron/main.cjs",
+  "scripts": {
     "install:all": "cd frontend && npm install && cd ../backend && npm install && npx prisma db push",
-    "dev": "concurrently \"cd frontend && npm run dev\" \"cd backend && npm run dev\""
+    "dev": "concurrently \"cd frontend && npm run dev\" \"cd backend && npm run dev\"",
+    "frontend:dev": "npm --prefix frontend run build",
+    "electron:dev": "wait-on http://localhost:5173 && electron .",
+    "desktop:dev": "node electron/dev.cjs",
+    "build:frontend": "npm --prefix frontend run build",
+    "dist": "npm run build:frontend && electron-builder --win nsis",
+    "dist:dir": "npm run build:frontend && electron-builder --win --dir"
   },
   "repository": {
     "type": "git",
@@ -20,6 +27,77 @@
   },
   "homepage": "https://github.com/Lictwin/EPlanerVisual#readme",
   "devDependencies": {
-    "concurrently": "^10.0.7"
+    "concurrently": "^10.0.7",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "wait-on": "^9.5.1"
+  },
+  "dependencies": {
+    "ansi-regex": "^6.6.0",
+    "ansi-styles": "^6.2.3",
+    "chalk": "^5.6.2",
+    "cliui": "^9.0.1",
+    "emoji-regex": "^10.6.0",
+    "escalade": "^3.2.0",
+    "get-caller-file": "^2.0.5",
+    "get-east-asian-width": "^1.7.0",
+    "rxjs": "^7.8.2",
+    "shell-quote": "^1.12.0",
+    "string-width": "^7.2.0",
+    "strip-ansi": "^7.2.0",
+    "supports-color": "^10.2.2",
+    "tree-kill": "^1.2.2",
+    "tslib": "^2.9.1",
+    "wrap-ansi": "^9.0.2",
+    "y18n": "^5.0.8",
+    "yargs": "^18.0.0",
+    "yargs-parser": "^22.0.0"
+  },
+  "build": {
+    "disableDefaultIgnoredFiles": true,
+    "appId": "com.eplanervisual.desktop",
+    "productName": "EPlanerVisual",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "frontend/dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend-build/src",
+        "to": "backend/src"
+      },
+      {
+        "from": "backend-build/prisma",
+        "to": "backend/prisma"
+      },
+      {
+        "from": "backend-build/package.json",
+        "to": "backend/package.json"
+      },
+      {
+        "from": "backend-build/node_modules",
+        "to": "backend/node_modules"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EPlanerVisual"
+    }
   }
 }

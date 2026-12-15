@@ -1,6 +1,15 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
+
 require('dotenv').config();
+
+// Если путь к базе не задан извне,
+// используем стандартную базу проекта.
+if (!process.env.DATABASE_URL) {
+  const databasePath = path.join(__dirname, '..', 'prisma', 'dev.db');
+  process.env.DATABASE_URL = `file:${databasePath.replace(/\\/g, '/')}`;
+}
 
 const procedureRoutes = require('./routes/procedures');
 
